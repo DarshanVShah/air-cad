@@ -1,0 +1,18 @@
+{
+  "name": "3dvision-modeler-frontend",
+  "version": "1.0.0",
+  "description": "Frontend for 3D Vision Modeler",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "http-server": "^14.1.1",
+    "three": "^0.158.0"
+  },
+  "devDependencies": {
+    "vite": "^5.0.0"
+  }
+}

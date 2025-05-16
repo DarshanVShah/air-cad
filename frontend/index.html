@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AIR CAD</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="title">AIR CAD</div>
+    <canvas id="scene"></canvas>
+    
+    <div class="controls">
+        <div class="control-group">
+            <button id="new-block" class="action-btn">New (N)</button>
+            <button id="delete-block" class="action-btn danger">Del</button>
+        </div>
+        <div class="shortcuts">
+            G Move | R Rotate | S Scale
+        </div>
+        <div class="mode-info">Camera Mode</div>
+    </div>
+
+    <div class="toolbar"></div>
+    
+    <!-- Our application code -->
+    <script type="module" src="app.js"></script>
+</body>
+</html>
+
