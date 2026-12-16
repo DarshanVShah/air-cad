@@ -1,0 +1,11 @@
+node_modules/
+dist/
+venv/
+__pycache__/
+*.pyc
+.DS_Store
+renders/
+
+# local secrets (Claude API key for the voice co-pilot)
+.env.local
+.env.*.local
