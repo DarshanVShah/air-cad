@@ -56,6 +56,14 @@ const P = {
   palette: '<path d="M12 3a9 9 0 0 0 0 18c1.5 0 2-1 1.5-2s0-2.5 1.5-2.5H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="14.5" cy="7" r="1.2"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
+  clay: '<path d="M5 15c0-5 3-9 7-9s7 4 7 9c0 3-3 5-7 5s-7-2-7-5z"/><path d="M9 11c1-1 2-1.5 3-1.5"/>',
+  pull: '<path d="M4 18c3 0 4-2 5-4s2-4 3-4 2 2 3 4 2 4 5 4"/><path d="M12 9V3M9.5 5.5 12 3l2.5 2.5"/>',
+  push: '<path d="M4 12c3 0 4 2 5 4s2 3 3 3 2-1 3-3 2-4 5-4"/><path d="M12 3v9M9.5 9.5 12 12l2.5-2.5"/>',
+  build: '<path d="M3 18h18"/><path d="M6 18c0-5 3-8 6-8s6 3 6 8"/><path d="M12 3v4M10 5h4"/>',
+  smooth: '<path d="M3 14c2-3 3 1 5-1s2-3 4-1 3 2 5 0 3-1 4 0"/><path d="M3 19h18" opacity=".5"/>',
+  flatten: '<path d="M3 15h18"/><path d="M6 11h12l-2-4H8z"/><path d="M12 15v4"/>',
+  panel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',
+  chevron: '<path d="M15 6l-6 6 6 6"/>',
   view: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>',
 };
 

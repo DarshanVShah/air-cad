@@ -17,6 +17,7 @@ export const FINISHES = {
   metal: { label: 'Metal', metalness: 1.0, roughness: 0.22 },
   glass: { label: 'Glass', metalness: 0.0, roughness: 0.04 },
   neon: { label: 'Neon', metalness: 0.0, roughness: 0.4 },
+  clay: { label: 'Clay', metalness: 0.0, roughness: 0.86 },
 };
 
 const RIM_IDLE = new THREE.Color(0x46d9ff);
@@ -27,7 +28,7 @@ const RIM_SELECT = new THREE.Color(0xffa63d);
  * Builds the look of a CAD object: a physically based "solid" material with an injected
  * fresnel rim + scan-line reveal, a "holo" shader for hologram view, and glowing edges.
  */
-export function createLook(geometry, { color = '#8fa3b8', finish = 'metal' } = {}) {
+export function createLook(geometry, { color = '#8fa3b8', finish = 'metal', edges: withEdges = true } = {}) {
   geometry.computeBoundingBox();
   const bb = geometry.boundingBox;
   const shared = {
@@ -93,7 +94,8 @@ export function createLook(geometry, { color = '#8fa3b8', finish = 'metal' } = {
   });
 
   const edgesMat = new THREE.LineBasicMaterial({ color: 0x46d9ff, transparent: true, opacity: 0.5, toneMapped: false, depthWrite: false });
-  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geometry, 40), edgesMat);
+  // dense sculpted meshes skip edges: they'd be slow to build and only add noise
+  const edges = new THREE.LineSegments(withEdges ? new THREE.EdgesGeometry(geometry, 40) : new THREE.BufferGeometry(), edgesMat);
   edges.raycast = () => {};
 
   const look = { solid, holo, edges, edgesMat, shared, color, finish, state: 'idle' };
@@ -111,6 +113,10 @@ export function applyAppearance(look, color, finish) {
   if (finish === 'neon') m.color.multiplyScalar(0.08);
   m.metalness = f.metalness;
   m.roughness = f.roughness;
+  m.clearcoat = finish === 'clay' ? 0.08 : 0.3;
+  m.sheen = finish === 'clay' ? 0.6 : 0;
+  m.sheenRoughness = 0.6;
+  m.sheenColor.set(finish === 'clay' ? '#ffd9c2' : '#000000');
   m.transmission = finish === 'glass' ? 1 : 0;
   m.thickness = finish === 'glass' ? 0.6 : 0;
   m.ior = 1.5;

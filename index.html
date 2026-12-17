@@ -15,86 +15,136 @@
 
     <!-- ================= HUD ================= -->
     <div id="hud">
-      <div class="frame-corner tl"></div><div class="frame-corner tr"></div>
-      <div class="frame-corner bl"></div><div class="frame-corner br"></div>
-
-      <header class="topbar">
-        <div class="brand">
-          <svg viewBox="0 0 40 40" width="30" height="30"><g fill="none" stroke="currentColor" stroke-width="1.6">
-            <path d="M20 3 35 11.5v17L20 37 5 28.5v-17z"/><path d="M20 10 29 15v10l-9 5-9-5V15z" opacity=".6"/><circle cx="20" cy="20" r="3.2" fill="currentColor"/></g></svg>
-          <div><b>AIR·CAD</b><small>HOLOGRAPHIC FABRICATION SUITE · MK II</small></div>
+      <!-- top bar: brand · modes · status · global actions -->
+      <header class="bar">
+        <div class="brand" title="AIR·CAD">
+          <svg viewBox="0 0 40 40" width="24" height="24"><g fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M20 3 35 11.5v17L20 37 5 28.5v-17z"/><circle cx="20" cy="20" r="4" fill="currentColor"/></g></svg>
+          <b>AIR·CAD</b>
         </div>
-        <div class="gesture-pill" id="gesture"><span class="dot"></span><span data-text>STANDBY</span></div>
-        <div class="telemetry">
-          <div><small>RENDER</small><b data-fps>--</b></div>
-          <div><small>TRACK</small><b data-track>OFF</b></div>
-          <div><small>HANDS</small><b data-hands>0</b></div>
-          <div><small>OBJECTS</small><b data-count>0</b></div>
+        <nav class="modes" id="modes">
+          <button class="mode ht" data-action="modeSculpt" data-mode-btn="sculpt" title="Shape clay with your hands" data-icon="clay">Sculpt</button>
+          <button class="mode ht" data-action="modeBuild" data-mode-btn="build" title="Precise shapes, sketches and booleans" data-icon="box">Build</button>
+          <button class="mode ht" data-action="modeAnimate" data-mode-btn="animate" title="Keyframes, capture and effects" data-icon="animate">Animate</button>
+        </nav>
+        <div class="status" id="gesture"><span class="dot"></span><span data-text></span></div>
+        <div class="bar-actions">
+          <button class="icon-btn ht" data-action="undo" title="Undo (Ctrl+Z)" data-icon="undo"></button>
+          <button class="icon-btn ht" data-action="redo" title="Redo (Ctrl+Shift+Z)" data-icon="redo"></button>
+          <span class="sep"></span>
+          <button class="icon-btn ht" data-action="voice" data-toggle="voice" title="Voice: talk while you point (L · / or Enter to type)" data-icon="mic"></button>
+          <button class="icon-btn ht" data-action="menuRender" title="Render an image or video" data-icon="camera"></button>
+          <button class="icon-btn ht" data-action="help" title="Guide (?)" data-icon="help"></button>
+          <button class="icon-btn ht" data-action="toggleRight" data-toggle="right" title="Properties, scene, view and file" data-icon="panel"></button>
+          <span class="telemetry" title="Frame rate · hands in view"><b data-fps>--</b><small>FPS</small><i data-hands-dot></i></span>
         </div>
       </header>
 
-      <nav class="dock" id="dock">
-        <div class="dock-group"><label>CREATE</label>
-          <button class="tool ht" data-action="menuCreate" title="Add shape (Shift+A)" data-icon="plus">Add</button>
-          <button class="tool ht" data-action="sketchExtrude" title="Air-sketch → extrude (E)" data-icon="extrude">Extrude</button>
-          <button class="tool ht" data-action="sketchRevolve" title="Air-sketch → revolve (V)" data-icon="revolve">Revolve</button>
-          <button class="tool ht" data-action="sketchTube" title="Air-sketch → 3D tube (T)" data-icon="tube">Tube</button>
-        </div>
-        <div class="dock-group"><label>EDIT</label>
-          <button class="tool ht" data-action="menuBoolean" title="Boolean (B)" data-icon="boolean">Boolean</button>
-          <button class="tool ht" data-action="duplicate" title="Duplicate (Shift+D)" data-icon="copy">Clone</button>
-          <button class="tool ht" data-action="delete" title="Delete (X)" data-icon="trash">Delete</button>
-          <button class="tool ht" data-action="undo" title="Undo (Ctrl+Z)" data-icon="undo">Undo</button>
-          <button class="tool ht" data-action="redo" title="Redo (Ctrl+Shift+Z)" data-icon="redo">Redo</button>
-        </div>
-        <div class="dock-group"><label>VIEW</label>
-          <button class="tool ht" data-action="cycleView" title="Solid / Holo / Wire (Tab)" data-icon="holo" data-view>Solid</button>
-          <button class="tool ht toggle" data-action="toggleSnap" title="Snap to grid (N)" data-icon="magnet" data-toggle="snap">Snap</button>
-          <button class="tool ht toggle" data-action="togglePassthrough" title="Camera passthrough (P)" data-icon="camera" data-toggle="passthrough">AR</button>
-          <button class="tool ht toggle" data-action="voice" title="Voice commands — talk while you point (L listens, / or Enter to type)" data-icon="mic" data-toggle="voice">Voice</button>
-          <button class="tool ht" data-action="menu" title="Open the menu (or middle-pinch)" data-icon="sparkle">Menu</button>
-          <button class="tool ht" data-action="menuRender" title="Render an image or video of the timeline" data-icon="camera">Render</button>
-          <button class="tool ht" data-action="help" title="Gesture guide (?)" data-icon="help">Guide</button>
-        </div>
-      </nav>
+      <!-- left: tools for the current mode (collapses to an icon rail) -->
+      <aside class="side left" id="left">
+        <button class="side-toggle ht" data-action="toggleLeft" title="Collapse / expand tools" data-icon="chevron"></button>
 
-      <aside class="panel inspector" id="inspector">
-        <div class="panel-head"><span>INSPECTOR</span><span class="tag" data-kind>—</span></div>
-        <div class="inspector-empty">
-          <p>No object selected.</p>
-          <p class="muted">Pinch an object or click it. Middle-pinch (thumb + middle finger), pinch-hold empty space, or right-click for the menu.</p>
+        <section class="tools" data-mode="sculpt">
+          <h4>Brush</h4>
+          <div class="brush-grid" data-brushes></div>
+          <div class="slider ht" data-hand-drag data-slider="radius" data-min="0.08" data-max="0.9" title="Brush size ([ and ])"><span class="slider-label">Size</span><span class="slider-val"></span><i></i></div>
+          <div class="slider ht" data-hand-drag data-slider="strength" data-min="0.05" data-max="1.5" title="How strongly the brush works"><span class="slider-label">Strength</span><span class="slider-val"></span><i></i></div>
+          <h4>Clay</h4>
+          <div class="slider ht" data-hand-drag data-slider="stiffness" data-min="0" data-max="1" title="Soft clay follows your hand quickly; stiff clay resists"><span class="slider-label">Stiffness</span><span class="slider-val"></span><i></i></div>
+          <button class="tool ht toggle" data-action="toggleSymmetry" data-toggle="symmetry" title="Mirror strokes across the clay's X axis" data-icon="mirror"><span>Symmetry</span></button>
+          <button class="tool ht toggle" data-action="toggleSettle" data-toggle="settle" title="Lightly smooth each stroke as it settles" data-icon="smooth"><span>Auto-clean</span></button>
+          <button class="tool ht" data-action="relaxClay" title="Smooth the whole piece a little" data-icon="sparkle"><span>Relax all</span></button>
+          <button class="tool ht" data-action="addClay" title="Add a fresh ball of clay" data-icon="plus"><span>New clay</span></button>
+        </section>
+
+        <section class="tools" data-mode="build">
+          <h4>Create</h4>
+          <button class="tool ht" data-action="menuCreate" title="Add a shape (Shift+A)" data-icon="plus"><span>Add shape</span></button>
+          <button class="tool ht" data-action="sketchExtrude" title="Draw an outline, extrude it (E)" data-icon="extrude"><span>Extrude</span></button>
+          <button class="tool ht" data-action="sketchRevolve" title="Draw a profile, spin it (V)" data-icon="revolve"><span>Revolve</span></button>
+          <button class="tool ht" data-action="sketchTube" title="Draw a 3D path as a tube (T)" data-icon="tube"><span>Tube</span></button>
+          <h4>Edit</h4>
+          <button class="tool ht" data-action="menuBoolean" title="Join, subtract or intersect (B)" data-icon="boolean"><span>Boolean</span></button>
+          <button class="tool ht" data-action="duplicate" title="Clone (Shift+D)" data-icon="copy"><span>Clone</span></button>
+          <button class="tool ht" data-action="mirror" title="Mirror across X" data-icon="mirror"><span>Mirror</span></button>
+          <button class="tool ht" data-action="delete" title="Delete (X)" data-icon="trash"><span>Delete</span></button>
+          <button class="tool ht toggle" data-action="toggleSnap" data-toggle="snap" title="Snap 25 mm / 15° (N)" data-icon="magnet"><span>Snap</span></button>
+        </section>
+
+        <section class="tools" data-mode="animate">
+          <h4>Keys</h4>
+          <button class="tool ht" data-action="key" title="Keyframe the selection (K)" data-icon="key"><span>Key</span></button>
+          <button class="tool ht toggle" data-action="toggleAutoKey" data-toggle="autokey" title="Key every move" data-icon="magnet"><span>Auto-key</span></button>
+          <button class="tool ht toggle" data-action="record" data-toggle="record" title="Grab an object and move it to record (C)" data-icon="record"><span>Capture</span></button>
+          <h4>Presets</h4>
+          <button class="tool ht" data-action="turntable" title="Spin in place" data-icon="turntable"><span>Turntable</span></button>
+          <button class="tool ht" data-action="float" title="Gentle hover" data-icon="float"><span>Hover</span></button>
+          <button class="tool ht" data-action="shatter" title="Burst into cubes at the playhead" data-icon="sparkle"><span>Shatter</span></button>
+          <button class="tool ht" data-action="clearAnim" title="Remove this object's animation" data-icon="clear"><span>Clear</span></button>
+        </section>
+      </aside>
+
+      <!-- right: properties, scene, view, file (hidden until asked for) -->
+      <aside class="side right collapsed" id="right">
+        <div class="right-scroll">
+          <details class="group" open id="inspector">
+            <summary>Selection <span class="tag" data-kind>—</span></summary>
+            <div class="inspector-empty">Nothing selected. Pinch or click an object.</div>
+            <div class="inspector-body">
+              <input class="name-input" data-field="name" spellcheck="false" />
+              <div class="dims" data-dims></div>
+              <div class="xform">
+                <div class="row"><label>POS</label><input data-v="position.x"/><input data-v="position.y"/><input data-v="position.z"/></div>
+                <div class="row"><label>ROT°</label><input data-v="rotation.x"/><input data-v="rotation.y"/><input data-v="rotation.z"/></div>
+                <div class="row"><label>SCL</label><input data-v="scale.x"/><input data-v="scale.y"/><input data-v="scale.z"/></div>
+              </div>
+              <div class="section-label">Material</div>
+              <div class="swatches" data-swatches></div>
+              <div class="finishes" data-finishes></div>
+              <div class="quick">
+                <button class="chip ht" data-action="floor">Drop</button>
+                <button class="chip ht" data-action="arrayLinear">Array ×5</button>
+                <button class="chip ht" data-action="arrayPolar">Polar ×8</button>
+                <button class="chip ht" data-action="frame">Focus</button>
+              </div>
+            </div>
+          </details>
+          <details class="group" open>
+            <summary>Scene <span class="tag" data-undo></span></summary>
+            <ul class="outliner" data-outliner></ul>
+          </details>
+          <details class="group">
+            <summary>View</summary>
+            <div class="seg" data-views>
+              <button class="chip ht" data-action="viewSolid" data-view-mode="solid">Solid</button>
+              <button class="chip ht" data-action="viewHolo" data-view-mode="holo">Holo</button>
+              <button class="chip ht" data-action="viewWire" data-view-mode="wire">Wire</button>
+            </div>
+            <div class="quick">
+              <button class="chip ht" data-action="togglePassthrough" data-toggle="passthrough">AR passthrough</button>
+              <button class="chip ht" data-action="toggleCamPreview" data-toggle="campreview">Camera preview</button>
+              <button class="chip ht on" data-action="toggleSound" data-toggle="sound">Sound</button>
+              <button class="chip ht" data-action="resetView">Reset view</button>
+            </div>
+          </details>
+          <details class="group">
+            <summary>File</summary>
+            <div class="quick">
+              <button class="chip ht" data-action="save">Save</button>
+              <button class="chip ht" data-action="open">Open</button>
+              <button class="chip ht" data-action="exportSTL">Export STL</button>
+              <button class="chip ht" data-action="exportGLB">Export GLB</button>
+              <button class="chip ht" data-action="newScene">New scene</button>
+            </div>
+          </details>
         </div>
-        <div class="inspector-body">
-          <input class="name-input" data-field="name" spellcheck="false" />
-          <div class="dims" data-dims></div>
-          <div class="xform">
-            <div class="row"><label>POS</label><input data-v="position.x"/><input data-v="position.y"/><input data-v="position.z"/></div>
-            <div class="row"><label>ROT°</label><input data-v="rotation.x"/><input data-v="rotation.y"/><input data-v="rotation.z"/></div>
-            <div class="row"><label>SCL</label><input data-v="scale.x"/><input data-v="scale.y"/><input data-v="scale.z"/></div>
-          </div>
-          <div class="section-label">MATERIAL</div>
-          <div class="swatches" data-swatches></div>
-          <div class="finishes" data-finishes></div>
-          <div class="section-label">ACTIONS</div>
-          <div class="quick">
-            <button class="chip ht" data-action="floor">Drop</button>
-            <button class="chip ht" data-action="mirror">Mirror</button>
-            <button class="chip ht" data-action="arrayLinear">Array ×5</button>
-            <button class="chip ht" data-action="arrayPolar">Polar ×8</button>
-            <button class="chip ht" data-action="frame">Focus</button>
-          </div>
-        </div>
-        <div class="panel-head sub"><span>SCENE</span><span class="tag" data-undo></span></div>
-        <ul class="outliner" data-outliner></ul>
       </aside>
 
       <section class="timeline" id="timeline">
         <div class="tl-buttons">
           <button class="tl-btn ht" data-action="toStart" title="Go to start (Home)" data-icon="start"></button>
           <button class="tl-btn ht play" data-action="play" title="Play / pause (Space)" data-icon="play"></button>
-          <button class="tl-btn ht rec" data-action="record" title="Arm motion capture (R): grab an object to record its path" data-icon="record"></button>
-          <button class="tl-btn ht" data-action="key" title="Keyframe selection (K)" data-icon="key"></button>
-          <button class="tl-btn ht autokey" data-action="toggleAutoKey" title="Auto-key: key every move">AUTO</button>
+          <button class="tl-btn ht rec" data-action="record" title="Arm motion capture (C)" data-icon="record"></button>
         </div>
         <div class="tl-track ht" data-hand-drag><canvas></canvas></div>
         <div class="tl-meta">
@@ -104,17 +154,15 @@
         </div>
       </section>
 
+      <div class="hint" id="hint"></div>
       <div class="banner" id="banner"></div>
       <div class="voice" id="voice">
         <div class="voice-row"><span class="voice-mic"></span><span class="voice-said"></span></div>
         <div class="voice-reply"></div>
-        <form class="voice-form"><input class="voice-input" placeholder="Type a command — e.g. build a bridge here" autocomplete="off" spellcheck="false" /></form>
+        <form class="voice-form"><input class="voice-input" placeholder="Type a command, e.g. build a bridge here" autocomplete="off" spellcheck="false" /></form>
       </div>
       <div class="toasts" id="toasts"></div>
-
-      <div class="cam-preview" id="campreview">
-        <div class="cam-label">OPTICAL SENSOR</div>
-      </div>
+      <div class="cam-preview" id="campreview"></div>
     </div>
 
     <div class="radial" id="radial"></div>
@@ -122,18 +170,39 @@
     <!-- ================= HELP ================= -->
     <div class="help" id="help">
       <div class="help-card">
-        <div class="panel-head"><span>GESTURE PROTOCOLS</span><button class="chip ht" data-action="help">Close</button></div>
-        <div class="help-grid">
-          <div><b>Your cursor is your finger</b><p>A pinch acts on whatever the cursor is on. <em>Pinch and hold</em> a button, swatch or menu item: a ring fills and it fires.</p></div>
-          <div><b>Middle pinch (thumb + middle)</b><p>Opens the menu (pinch-holding empty space works too). Point at an item, anywhere in its slice, and pinch-hold to choose.</p></div>
-          <div><b>Pinch &amp; drag</b><p>Orbit. Works from empty space or straight off an object: drag before the ring fills.</p></div>
-          <div><b>Objects</b><p><em>Quick pinch</em>: select + focus. <em>Pinch &amp; hold still</em>: grab it — move, push/pull, twist, tilt fingers toward you to inspect. Open your fingers to let go; re-pinch within a second to pick it straight back up.</p></div>
-          <div><b>While holding: other hand</b><p><em>Pinch &amp; move</em>: scale / spin. <em>Middle-pinch</em> or <em>pinch &amp; hold still</em>: that object's menu.</p></div>
-          <div><b>High-five (open palm to camera)</b><p>Cancel / back once, plus a small step out. Resting your open hand won't keep zooming.</p></div>
-          <div><b>Voice + pointing</b><p>Voice (dock) or L starts listening; / or Enter types a command. Point while you talk: "this" is what the cursor is on, "here" is the floor under it. Try "build a bridge here", "make this red", "drive a car into a wall and blow it up".</p></div>
-          <div><b>Shatter &amp; render</b><p>Object menu → Shatter bursts it into cubes at the current time. Render (dock) → image or MP4 of the whole timeline.</p></div>
-          <div><b>Both hands pinch empty space</b><p>Pinch-zoom: stretch apart to zoom in, together to zoom out, move both to pan, turn to orbit.</p></div>
+        <div class="help-head"><span>How to use your hands</span><button class="chip ht" data-action="help">Close</button></div>
+        <div class="help-cols">
+          <div>
+            <h5>Everywhere</h5>
+            <dl>
+              <dt>Point</dt><dd>Your index finger moves the cursor.</dd>
+              <dt>Pinch &amp; hold a button</dt><dd>A ring fills, then it's pressed.</dd>
+              <dt>Pinch &amp; drag empty space</dt><dd>Turn the view.</dd>
+              <dt>Both hands pinch &amp; stretch</dt><dd>Zoom in and out.</dd>
+              <dt>Middle-finger pinch</dt><dd>Opens the menu for this mode.</dd>
+              <dt>High-five the camera</dt><dd>Cancel / back one step.</dd>
+            </dl>
+          </div>
+          <div>
+            <h5>Sculpt</h5>
+            <dl>
+              <dt>Pinch the clay &amp; pull</dt><dd>Drags clay out (Pull brush). Push your hand toward the screen to press harder.</dd>
+              <dt>Pinch &amp; sweep</dt><dd>Push, Inflate, Smooth or Flatten, depending on the brush.</dd>
+              <dt>Other hand pinch &amp; move sideways</dt><dd>Resize the brush while you sculpt.</dd>
+              <dt>Feel it</dt><dd>The ring tightens on contact, turns red when the clay is straining, and the clay wobbles and settles when you let go. Sound follows pressure.</dd>
+            </dl>
+          </div>
+          <div>
+            <h5>Build &amp; Animate</h5>
+            <dl>
+              <dt>Quick pinch an object</dt><dd>Select it.</dd>
+              <dt>Pinch &amp; hold an object</dt><dd>Grab it: move, twist, tilt toward you to inspect.</dd>
+              <dt>While holding, other hand pinches</dt><dd>Scale and spin it.</dd>
+              <dt>Voice</dt><dd>Press L and talk while pointing: "build a bridge here", "make this red".</dd>
+            </dl>
+          </div>
         </div>
+        <p class="help-keys">Mouse: drag to sculpt or orbit · scroll to zoom · Shift inverts Push/Inflate · [ ] brush size · 1–5 brushes · Tab view · ? guide</p>
       </div>
     </div>
 
@@ -142,7 +211,7 @@
       <div class="boot-rings"><i></i><i></i><i></i></div>
       <div class="boot-core">
         <h1>AIR<span>·</span>CAD</h1>
-        <p class="boot-sub">Holographic fabrication suite</p>
+        <p class="boot-sub">Sculpt with your hands</p>
         <div class="boot-log" id="bootlog"></div>
         <div class="boot-actions">
           <button class="boot-btn primary" id="engage">ENGAGE HAND TRACKING</button>

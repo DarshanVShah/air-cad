@@ -42,7 +42,7 @@ export class Doc extends EventTarget {
 
   add(geometry, { name, kind = 'mesh', color, finish, position, quaternion, scale, keys, fx, group, id, reveal = true } = {}) {
     if (!geometry.boundsTree) geometry.computeBoundsTree();
-    const look = createLook(geometry, { color, finish });
+    const look = createLook(geometry, { color, finish, edges: kind !== 'clay' });
     const mesh = new THREE.Mesh(geometry, look.solid);
     mesh.castShadow = true;
     mesh.receiveShadow = true;

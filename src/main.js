@@ -17,8 +17,11 @@ import * as io from './io.js';
 import { Effects } from './fx.js';
 import { Renderer, RENDER_PRESETS, saveRender } from './render.js';
 import { Voice } from './voice.js';
+import { ClaySculptor, createClayGeometry, isClay, BRUSHES, CLAY_COLOR } from './clay/clay.js';
+import { BrushCursor, ClayAudio } from './clay/feedback.js';
 
 const VIEW_MODES = ['solid', 'holo', 'wire'];
+const MODES = ['sculpt', 'build', 'animate'];
 
 class App {
   constructor() {
@@ -31,9 +34,17 @@ class App {
     this.radial = new RadialMenu(document.getElementById('radial'));
     this.settings = { snap: false, grabRotate: true, depthPush: true };
     this.pickMode = null; // { op, a } while choosing the second boolean operand
+    this.mode = 'sculpt';
+    this.clay = new ClaySculptor(this);
+    this.brushCursor = new BrushCursor(this.engine.scene);
+    this.audio = new ClayAudio();
+    this.clay.addEventListener('contact', () => this.audio.thock());
+    this.clay.addEventListener('release', () => this.audio.tick());
     this.actions = this.#buildActions();
     this.hud = new HUD(this);
     this.timeline = new Timeline(document.getElementById('timeline'), this.anim, this.doc);
+    this.hud.setViewLabel(this.doc.viewMode);
+    this.hud.setToggle('sound', true);
 
     this.tracker = new HandTracker();
     this.overlay = new HandOverlay(document.getElementById('hands'), this.tracker);
@@ -60,6 +71,10 @@ class App {
       else if (recBanner) { recBanner = false; this.hud.setBanner(null); }
     });
 
+    const unlock = () => this.audio.unlock();
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+
     this.#frames = 0;
     this.#fpsT = performance.now();
     this.engine.onFrame((dt, now) => this.#frame(dt, now));
@@ -74,12 +89,15 @@ class App {
       tracker.update(now);
       this.interaction.update(now);
     }
+    if (this.mouseSculpt && this.clay.stroke) this.clay.update(dt, this.mouseSculpt);
+    this.clay.step(dt);
+    this.#sculptFeedback();
     this.overlay.draw(this.engine.time);
     this.anim.update(dt);
     this.fx.update(this.anim.time);
 
     const handsIn = tracker.hands.some((h) => h.present);
-    const gizmoOn = !handsIn && !!this.doc.selected && !this.sketch.active && !this.pickMode;
+    const gizmoOn = !handsIn && this.mode !== 'sculpt' && !!this.doc.selected && !this.sketch.active && !this.pickMode;
     if (this.gizmoHelper.visible !== gizmoOn) {
       this.gizmoHelper.visible = gizmoOn;
       this.gizmo.enabled = gizmoOn;
@@ -92,13 +110,93 @@ class App {
       const fps = Math.round((this.#frames * 1000) / (now - this.#fpsT));
       this.#frames = 0;
       this.#fpsT = now;
-      this.hud.telemetry({
-        fps,
-        track: tracker.ready ? `${tracker.rate}Hz` : 'OFF',
-        hands: tracker.hands.filter((h) => h.present).length,
-        count: this.doc.objects.length,
-      });
+      this.hud.telemetry({ fps, hands: tracker.hands.filter((h) => h.present).length });
+      this.#updateHint();
     }
+  }
+
+  // ================================================================ sculpting
+
+  /** Brush ring, tension line, pressure gauge and sound: the "touch" you can't feel. */
+  #sculptFeedback() {
+    const { clay, brushCursor } = this;
+    const st = clay.stroke;
+    const f = clay.feedback;
+    this.audio.contact(f);
+    if (this.mode !== 'sculpt') { brushCursor.hide(); this.overlay.gauge = null; return; }
+    let hit = null;
+    if (st) {
+      const p = st.brush === 'pull' ? clay.tension?.from : null;
+      hit = p ? { mesh: st.mesh, point: p, normal: st.lastN.clone().transformDirection(st.mesh.matrixWorld) }
+        : clay.hitTest(st.x, st.y, st.mesh);
+    } else if (this.sculptHover) hit = clay.hitTest(this.sculptHover.x, this.sculptHover.y);
+    if (hit) brushCursor.show(hit, { radius: clay.settings.radius, contact: !!st, pressure: f.pressure, strain: f.strain, symmetry: clay.settings.symmetry, time: this.engine.time });
+    else brushCursor.hide();
+    brushCursor.setTension(st?.brush === 'pull' ? clay.tension : null);
+    this.overlay.gauge = st && this.tracker.hands.some((h) => h.present)
+      ? { x: st.x, y: st.y, pressure: f.pressure, strain: f.strain, label: BRUSHES[st.brush].label.toUpperCase() } : null;
+  }
+
+  setClaySetting(key, value) {
+    this.clay.settings[key] = value;
+    this.hud.refreshSculpt();
+  }
+
+  /** The clay to work on: the selected one, else the first in the scene (adds one if there's none). */
+  #ensureClay() {
+    const sel = this.doc.selected;
+    if (isClay(sel)) return sel;
+    return this.doc.objects.find(isClay) ?? this.#addClay();
+  }
+
+  #addClay() {
+    const geo = createClayGeometry();
+    geo.computeBoundingSphere();
+    const r = geo.boundingSphere.radius;
+    let x = 0;
+    if (this.doc.objects.length) {
+      const box = new THREE.Box3();
+      this.doc.objects.forEach((o) => box.expandByObject(o));
+      if (box.min.x < r && box.max.x > -r) x = box.max.x + r + 0.6;
+    }
+    const mesh = this.doc.add(geo, { kind: 'clay', name: 'Clay', color: CLAY_COLOR, finish: 'clay', position: new THREE.Vector3(x, r, 0) });
+    this.doc.commit('Add clay');
+    return mesh;
+  }
+
+  setMode(mode) {
+    if (!MODES.includes(mode)) return;
+    const prev = this.mode;
+    this.mode = mode;
+    if (mode !== 'build') {
+      if (this.sketch.active) this.#exitSketch();
+      if (this.pickMode) this.#cancelPick();
+    }
+    if (this.clay.stroke) this.clay.endStroke();
+    this.hud.setMode(mode);
+    if (mode === 'sculpt') {
+      const c = this.#ensureClay();
+      this.doc.select(null);
+      if (prev !== 'sculpt' || !this.booted) {
+        const sphere = new THREE.Box3().setFromObject(c).getBoundingSphere(new THREE.Sphere());
+        this.engine.flyTo(sphere.center, Math.max(3.2, sphere.radius * 4.2), 0.7);
+      }
+    }
+    this.#updateHint();
+  }
+
+  #updateHint() {
+    const hands = this.tracker.ready;
+    let h = '';
+    if (this.mode === 'sculpt') {
+      const b = BRUSHES[this.clay.settings.brush];
+      h = hands ? `<b>${b.label}</b> · ${b.hint} · middle-pinch for brushes · pinch empty space to turn`
+        : `<b>${b.label}</b> · drag on the clay to sculpt (Shift inverts) · drag empty space to orbit · 1–5 brushes · [ ] size`;
+    } else if (this.mode === 'build') {
+      h = hands ? 'Pinch &amp; hold an object to grab it · middle-pinch for the menu' : 'Click to select · G / R / S to move, rotate, scale · right-click for the menu';
+    }
+    if (this.sketch.active || this.pickMode) h = '';
+    this.hud.setHint(h);
   }
 
   // ================================================================ core verbs
@@ -261,6 +359,7 @@ class App {
   #buildActions() {
     const A = {
       addPrimitive: (kind) => {
+        if (this.mode === 'sculpt') this.setMode('build');
         const geo = PRIMITIVES[kind].build();
         const p = this.#spawnPoint();
         p.y = restHeight(geo);
@@ -274,6 +373,7 @@ class App {
 
       sketch: (mode) => {
         if (this.sketch.mode === mode) return this.#exitSketch();
+        if (this.mode !== 'build') this.setMode('build');
         this.#cancelPick();
         this.doc.select(null);
         this.sketch.activate(mode);
@@ -370,6 +470,7 @@ class App {
       record: () => {
         this.anim.armed = !this.anim.armed;
         this.anim.emit('state');
+        this.hud.setToggle('record', this.anim.armed);
       },
       key: () => {
         const s = this.#requireSel(); if (!s) return;
@@ -382,7 +483,7 @@ class App {
         if (this.anim.removeKeyAt(s)) { this.doc.commit('Delete key'); this.hud.toast('Key removed'); }
         else this.hud.toast('No key at the playhead', 'warn');
       },
-      toggleAutoKey: () => { this.anim.autoKey = !this.anim.autoKey; this.anim.emit('state'); this.hud.toast(`Auto-key ${this.anim.autoKey ? 'on' : 'off'}`); },
+      toggleAutoKey: () => { this.anim.autoKey = !this.anim.autoKey; this.anim.emit('state'); this.hud.setToggle('autokey', this.anim.autoKey); this.hud.toast(`Auto-key ${this.anim.autoKey ? 'on' : 'off'}`); },
       turntable: () => { const s = this.#requireSel(); if (s) { this.anim.turntable(s); this.doc.commit('Turntable'); this.anim.play(); } },
       float: () => { const s = this.#requireSel(); if (s) { this.anim.float(s); this.doc.commit('Hover animation'); this.anim.play(); } },
       clearAnim: () => { const s = this.#requireSel(); if (s) { this.anim.clearKeys(s); s.userData.fx = null; this.doc.commit('Clear animation'); } },
@@ -397,6 +498,44 @@ class App {
         this.anim.play();
       },
       unshatter: () => { const s = this.#requireSel(); if (s?.userData.fx) { s.userData.fx = null; this.doc.commit('Remove shatter'); } },
+      modeSculpt: () => this.setMode('sculpt'),
+      modeBuild: () => this.setMode('build'),
+      modeAnimate: () => this.setMode('animate'),
+      setBrush: (k) => {
+        if (!BRUSHES[k]) return;
+        this.clay.settings.brush = k;
+        this.hud.refreshSculpt();
+        this.#updateHint();
+        if (this.mode !== 'sculpt') this.setMode('sculpt');
+      },
+      toggleSymmetry: () => { this.setClaySetting('symmetry', !this.clay.settings.symmetry); this.hud.toast(`Symmetry ${this.clay.settings.symmetry ? 'on · strokes mirror across X' : 'off'}`); },
+      toggleSettle: () => { this.setClaySetting('settle', !this.clay.settings.settle); this.hud.toast(`Auto-clean ${this.clay.settings.settle ? 'on' : 'off'}`); },
+      relaxClay: () => { if (this.clay.relaxAll(this.#ensureClay())) this.hud.toast('Clay relaxed', 'good'); },
+      addClay: () => {
+        const m = this.#addClay();
+        this.engine.flyTo(m.position.clone(), 4, 0.6);
+        if (this.mode !== 'sculpt') this.setMode('sculpt');
+      },
+      toggleLeft: () => {
+        const el = document.getElementById('left');
+        el.classList.toggle('collapsed');
+        document.body.classList.toggle('left-collapsed', el.classList.contains('collapsed'));
+      },
+      toggleRight: () => {
+        const el = document.getElementById('right');
+        el.classList.toggle('collapsed');
+        this.hud.setToggle('right', !el.classList.contains('collapsed'));
+      },
+      viewSolid: () => A.setView('solid'),
+      viewHolo: () => A.setView('holo'),
+      viewWire: () => A.setView('wire'),
+      toggleCamPreview: () => {
+        const el = document.getElementById('campreview');
+        if (!this.tracker.ready) return this.hud.toast('The camera preview needs hand tracking', 'warn');
+        el.classList.toggle('on');
+        this.hud.setToggle('campreview', el.classList.contains('on'));
+      },
+      toggleSound: () => { this.audio.setEnabled(!this.audio.enabled); this.hud.setToggle('sound', this.audio.enabled); },
       voice: () => this.voice.toggleListening(),
       voiceType: () => this.voice.type(),
       menuRender: () => this.openMenu(window.innerWidth / 2, window.innerHeight / 2, this.#renderMenu()),
@@ -438,7 +577,7 @@ class App {
         this.hud.toast(`GLB exported${animated ? ' with animation' : ''}`, 'good');
       },
       exportSTL: () => { io.exportSTL(this.doc, !!this.doc.selected); this.hud.toast(`STL exported (${this.doc.selected ? 'selection' : 'whole scene'}, mm)`, 'good'); },
-      newScene: () => { this.doc.clear(); this.anim.pause(); this.anim.setTime(0); this.doc.commit('New scene'); },
+      newScene: () => { this.doc.clear(); this.anim.pause(); this.anim.setTime(0); this.doc.commit('New scene'); if (this.mode === 'sculpt') this.setMode('sculpt'); },
       demo: () => { this.doc.clear(); this.#demoScene(); this.doc.commit('Demo scene'); },
     };
     return A;
@@ -446,11 +585,29 @@ class App {
 
   // ================================================================ menus
 
+  #sculptMenu() {
+    const a = this.actions;
+    const st = this.clay.settings;
+    return {
+      title: 'SCULPT',
+      items: [
+        ...Object.entries(BRUSHES).map(([k, b]) => ({ label: b.label, icon: b.icon, active: st.brush === k, action: () => a.setBrush(k) })),
+        { label: 'Symmetry', icon: 'mirror', active: st.symmetry, action: a.toggleSymmetry },
+        { label: 'Relax', icon: 'sparkle', action: a.relaxClay },
+        { label: 'Undo', icon: 'undo', action: a.undo, disabled: !this.doc.undoStack.length },
+        { label: 'Build', icon: 'box', action: a.modeBuild },
+        { label: 'Animate', icon: 'animate', action: a.modeAnimate },
+      ],
+    };
+  }
+
   #rootMenu() {
+    if (this.mode === 'sculpt') return this.#sculptMenu();
     const sel = this.doc.selected;
     return {
       title: sel ? sel.userData.name.slice(0, 10).toUpperCase() : 'AIR·CAD',
       items: [
+        { label: 'Sculpt', icon: 'clay', action: this.actions.modeSculpt },
         { label: 'Create', icon: 'plus', submenu: () => this.#createMenu() },
         { label: 'Sketch', icon: 'pencil', submenu: () => this.#sketchMenu() },
         sel && { label: 'Edit', icon: 'edit', submenu: () => this.#editMenu() },
@@ -461,7 +618,6 @@ class App {
         { label: 'File', icon: 'save', submenu: () => this.#fileMenu() },
         { label: 'Render', icon: 'camera', submenu: () => this.#renderMenu() },
         { label: 'Undo', icon: 'undo', action: this.actions.undo, disabled: !this.doc.undoStack.length },
-        !sel && { label: 'Redo', icon: 'redo', action: this.actions.redo, disabled: !this.doc.redoStack.length },
         !sel && { label: 'Guide', icon: 'help', action: this.actions.help },
       ],
     };
@@ -472,7 +628,7 @@ class App {
   }
 
   #createMenu() {
-    return { title: 'CREATE', items: Object.entries(PRIMITIVES).map(([k, p]) => ({ label: p.label, icon: k, action: () => this.actions.addPrimitive(k) })) };
+    return { title: 'CREATE', items: [...Object.entries(PRIMITIVES).map(([k, p]) => ({ label: p.label, icon: k, action: () => this.actions.addPrimitive(k) })), { label: 'Clay', icon: 'clay', action: this.actions.addClay }] };
   }
 
   #sketchMenu() {
@@ -589,13 +745,39 @@ class App {
   #bindDom() {
     document.addEventListener('click', (e) => {
       const el = e.target.closest('[data-action]');
-      if (el && this.actions[el.dataset.action]) this.actions[el.dataset.action]();
+      if (el && this.actions[el.dataset.action]) this.actions[el.dataset.action](el.dataset.arg);
     });
   }
 
   #bindMouse() {
     const canvas = this.engine.renderer.domElement;
     let down = null;
+    // sculpt strokes: capture phase, so the orbit controls never see a drag that started on the clay
+    let sculpting = false;
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || this.mode !== 'sculpt' || this.radial.open) return;
+      const hit = this.clay.hitTest(e.clientX, e.clientY);
+      if (!hit) return;
+      sculpting = true;
+      this.engine.controls.enabled = false;
+      canvas.setPointerCapture(e.pointerId);
+      this.mouseSculpt = { x: e.clientX, y: e.clientY, invert: e.shiftKey };
+      this.clay.beginStroke(hit, this.mouseSculpt);
+      e.stopImmediatePropagation();
+    }, { capture: true });
+    canvas.addEventListener('pointermove', (e) => {
+      this.sculptHover = this.tracker.hands.some((h) => h.present) ? this.sculptHover : { x: e.clientX, y: e.clientY };
+      if (sculpting) { this.mouseSculpt.x = e.clientX; this.mouseSculpt.y = e.clientY; }
+    }, { capture: true });
+    canvas.addEventListener('pointerup', (e) => {
+      if (!sculpting) return;
+      sculpting = false;
+      this.mouseSculpt = null;
+      this.clay.endStroke();
+      this.engine.controls.enabled = true;
+      e.stopImmediatePropagation();
+    }, { capture: true });
+    canvas.addEventListener('pointerleave', () => { if (!this.tracker.hands.some((h) => h.present)) this.sculptHover = null; });
     canvas.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       if (this.radial.open) this.radial.close();
@@ -642,6 +824,12 @@ class App {
       if (ctrl && k === 's') { e.preventDefault(); return a.save(); }
       if (ctrl && k === 'o') { e.preventDefault(); return a.open(); }
       if (ctrl) return;
+      if (this.mode === 'sculpt') {
+        const keys = Object.keys(BRUSHES);
+        if (/^[1-5]$/.test(e.key)) return a.setBrush(keys[+e.key - 1]);
+        if (e.key === '[') return this.setClaySetting('radius', Math.max(0.08, this.clay.settings.radius / 1.15));
+        if (e.key === ']') return this.setClaySetting('radius', Math.min(0.9, this.clay.settings.radius * 1.15));
+      }
       if (e.shiftKey && k === 'a') return this.openMenu(m.x, m.y, this.#createMenu());
       if (e.shiftKey && k === 'd') return a.duplicate();
       switch (e.key) {
@@ -689,8 +877,9 @@ class App {
       if (opts.rest) p.y += restHeight(g);
       return doc.add(g, { kind, position: p, color, finish, ...opts });
     };
-    // just one block to practise on
-    add('box', [0, 0, 0], '#8fa3b8', 'metal', { rest: true });
+    void add;
+    // a ball of clay to sculpt
+    this.#addClay();
   }
 
   async boot() {
@@ -705,6 +894,9 @@ class App {
       try { this.doc.load(saved); this.anim.duration = saved.animation?.duration ?? 6; line('Restored your last session'); } catch { this.#demoScene(); }
     } else this.#demoScene();
     this.doc.current = this.doc.snapshot();
+    this.doc.undoStack.length = 0;
+    this.setMode('sculpt');
+    this.booted = true;
     if (this.hasAnim()) this.anim.play();
 
     line('Holographic renderer online');
@@ -712,7 +904,7 @@ class App {
       boot.classList.add('gone');
       document.body.classList.add('live');
     };
-    mouse.onclick = () => { enter(); this.hud.toast('Mouse mode · drag to orbit · right-click for the menu'); };
+    mouse.onclick = () => { enter(); this.hud.toast('Mouse mode · drag on the clay to sculpt · right-click for brushes'); };
     engage.onclick = async () => {
       engage.disabled = mouse.disabled = true;
       try {
@@ -723,8 +915,8 @@ class App {
         prev.classList.add('on');
         enter();
         this.hud.setGesture(null);
-        this.hud.toast('Hands online · pinch to grab · middle-pinch for the menu', 'good');
-        setTimeout(() => this.hud.toast('Press ? or tap GUIDE for all gestures'), 1800);
+        this.hud.toast('Hands online · pinch the clay and pull', 'good');
+        setTimeout(() => this.hud.toast('Middle-pinch for brushes · ? for the guide'), 1800);
       } catch (e) {
         console.error(e);
         line(`<span style="color:#ff3d6e">Camera/tracking failed: ${e.message || e.name}</span>`);

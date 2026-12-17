@@ -1,12 +1,13 @@
 # AIR·CAD
 
-**Build and animate 3D models with your bare hands, like a holographic workbench.**
+**Sculpt virtual clay with your bare hands.**
 
-AIR·CAD watches your hands through an ordinary webcam and turns pinches, grabs and swipes into 3D modelling.
-You can also talk to it while pointing: say *"build a bridge over there"* and it builds one where your hand is pointing.
+AIR·CAD watches your hands through an ordinary webcam. Pinch the clay and pull it out, press dents in, smooth it down.
+The clay behaves like a material: it resists, wobbles and settles, and every stroke can be mirrored so shapes come out clean.
+When you need precision there's a Build mode with exact shapes, and an Animate mode for keyframes and effects.
 Everything runs in your browser; camera frames never leave your computer.
 
-![Saying "build a bridge over there" builds a 42-part suspension bridge where the user is pointing](docs/images/voice-bridge.jpg)
+![A cat head sculpted from a ball of clay: pulled ears, pressed eyes and an inflated snout](docs/images/clay-cat.jpg)
 
 ---
 
@@ -20,39 +21,62 @@ npm run dev
 ```
 
 Open http://localhost:5173 and click **ENGAGE HAND TRACKING** (allow the camera), or **MOUSE MODE** to use a mouse.
+You start in **Sculpt** mode with a ball of clay.
 
 ## Your first five minutes
 
-1. **Point** at the screen. A glowing cursor follows your index finger.
-2. **Pinch and drag** on empty space to spin the view around.
-3. **Pinch and hold** the cube until the ring fills: you're now holding it. Move your hand to move it, twist to rotate it,
-   tilt your fingers toward you to inspect it. Open your hand to let go.
-4. **Middle-finger pinch** (thumb + middle finger) to open the menu, then pinch and hold an item to choose it.
-   Add shapes, change materials, cut one shape out of another.
+1. **Point** at the screen. A glowing cursor follows your index finger, and a ring appears where it touches the clay.
+2. **Pinch the clay and pull.** It stretches out after your hand. Move your hand toward the screen to press harder.
+3. **Middle-finger pinch** (thumb + middle finger) to open the brush menu. Pick **Push** and sweep across the clay to press a groove.
+4. **Pinch empty space and drag** to turn the view. **Both hands pinch and stretch** to zoom.
 5. **High-five the camera** (flat open palm) to cancel or go back one step.
 
 Press `?` in the app at any time for the full guide.
 
-## Gestures
+## Sculpting
 
-The cursor is always the pointer: a pinch acts on whatever it's on.
-
-| Gesture | What it does |
+| Brush | What it does |
 |---|---|
-| **Pinch and hold** a button, swatch or menu item | A ring fills, then it's pressed |
-| **Middle pinch** | Opens the menu |
-| **Pinch and drag** empty space | Orbit the camera |
-| **Quick pinch** an object | Select it and focus the camera on it |
-| **Pinch and hold** an object | Grab it: move, push/pull for depth, twist to rotate, tilt toward you to inspect |
-| **While holding: other hand pinches and moves** | Scale or spin the held object |
-| **While holding: other hand middle-pinches** | Object menu (material, clone, mirror, boolean, keyframe, shatter, delete…) |
-| **Both hands pinch** empty space | Zoom like a phone: stretch apart = in, together = out |
-| **Sideways fist** | Zoom in |
-| **High-five** (open palm facing the camera) | Cancel / back one step |
+| **Pull** | Pinch and drag: the clay follows your hand like you grabbed it |
+| **Push** | Pinch and sweep: presses dents in (the displaced clay rises around the edge) |
+| **Inflate** | Pinch and sweep: swells the clay outward |
+| **Smooth** | Pinch and sweep: evens out bumps |
+| **Flatten** | Pinch and sweep: planes the surface flat |
+
+**How the clay feels.** Your hands touch nothing, so the clay shows and sounds the contact instead:
+
+- A **brush ring** sits on the surface. It tightens and turns amber when you're pressing, and red when the clay is straining.
+- The clay **resists**. Stiffer clay follows your hand more slowly, fast swipes do less than slow ones,
+  and a pull only stretches so far (a dashed tension line shows the pull straining).
+- When you let go, the surface **wobbles and settles** on springs, and Auto-clean lightly smooths the stroke.
+- A soft **squish sound** follows pressure and speed, with a thock on contact and a tick on release.
+- **Symmetry** (on by default) mirrors every stroke across the clay's centre line.
+
+Brush size and strength are sliders in the left panel (pinch-hold and drag them with your hand). While sculpting,
+**pinch with your other hand and move sideways** to resize the brush on the fly.
+
+## The screen
+
+- **Top bar:** the three modes (Sculpt, Build, Animate), then undo/redo, voice, render, guide and the properties toggle.
+- **Left panel:** tools for the current mode. Click the arrow to shrink it to an icon rail.
+- **Right panel (hidden until you open it):** the selected object's position, size and material, the scene list, view options and file actions.
+- **Bottom:** a one-line hint for the current mode. The timeline only appears in Animate mode.
+
+## Build and Animate
+
+The original precise tools are still here, one click away in **Build** mode:
+
+- 12 shapes, air-sketching (extrude, revolve, tube), booleans, clone, mirror, arrays and snapping
+- **Quick pinch** an object to select it. **Pinch and hold** it to grab it: move, twist, tilt toward you to inspect.
+  While holding, pinch with the other hand to scale and spin it
+- Materials: 9 colours in Matte, Metal, Glass, Neon or Clay; exact sizes in millimetres
+
+**Animate** mode has keyframes, motion capture (grab an object and move it while recording), turntable and hover presets, and **Shatter**,
+which bursts an object into small cubes that bounce and settle.
 
 ## Talk to it: voice + pointing
 
-Click **Voice** in the dock (or press `L`) and speak while you point. To type instead, press `/` or `Enter`.
+Click the microphone in the top bar (or press `L`) and speak while you point. To type instead, press `/` or `Enter`.
 
 - **"this"** or **"it"** = the object under your cursor. **"here"** or **"there"** = the spot on the floor under your cursor.
 - Try: *"build a house here"*, *"make this red"*, *"make it bigger"*, *"drive a car across it and crash it into a wall"*.
@@ -68,25 +92,9 @@ How commands are understood:
   crashes, explosions, colours, sizes and deletes.
 - Speech recognition uses the browser's Web Speech API, which sends audio to the browser vendor's speech service.
 
-## Modelling
-
-- **12 shapes:** block, sphere, cylinder, cone, torus, knot, capsule, gem, pyramid, gear, spring, pipe
-- **Air-sketch:** draw an outline in the air, then extrude it, spin it into a vase or bottle, or sweep it into a tube
-- **Booleans:** join, subtract or intersect shapes
-- **Tools:** clone, mirror, linear and circular arrays, drop to floor, snapping (25 mm / 15°)
-- **Materials:** 9 colours in Matte, Metal, Glass or Neon. Views: Solid, Holo, Wire, and AR (model over your camera feed)
-- **Exact numbers:** the inspector shows positions and sizes in millimetres. Unlimited undo/redo.
-
-## Animation and effects
-
-- **Keyframes** with smooth easing, auto-key, turntable and hover presets, and **motion capture** (record your hand moving an object).
-- **Shatter:** an object bursts into small cubes that fall, bounce and settle. It sits on the timeline, so you can scrub and replay it.
-
-![A cube shattered into dozens of small glowing cubes scattered across the grid](docs/images/shatter.jpg)
-
 ## Rendering and export
 
-- **Render** (dock button or menu): HD/4K images (PNG), or 720p/1080p60 video (MP4) of the whole timeline.
+- **Render** (camera button in the top bar): HD/4K images (PNG), or 720p/1080p60 video (MP4) of the whole timeline.
   In dev mode, files are saved to `renders/`.
 - **Export:** GLB (with animation) for Blender or game engines, STL in millimetres for 3D printing,
   or save/open `.aircad.json` scenes. The current scene autosaves in the browser.
@@ -95,7 +103,9 @@ How commands are understood:
 
 | Action | Control |
 |---|---|
-| Orbit / zoom / select | Drag / scroll wheel / click |
+| Sculpt / orbit / zoom | Drag on the clay / drag empty space / scroll wheel |
+| Brushes / brush size | `1`–`5` / `[` `]` (Shift inverts Push and Inflate) |
+| Select (Build mode) | Click |
 | Menu | Right-click |
 | Move / rotate / scale | `G` / `R` / `S` |
 | Add shape | `Shift+A` |
@@ -126,6 +136,8 @@ src/
   render.js            image and video rendering
   io.js                GLB / STL export, save / open, autosave
   voice.js             voice + typed command panel
+  clay/clay.js         sculptable clay: brushes, spring physics, symmetry, settle
+  clay/feedback.js     brush ring, tension line and procedural clay sounds
   agent/               Claude tools, scene executor, offline planner
   hands/               hand tracking, gesture recognition, hand overlay
   ui/                  HUD, radial menu, timeline, icons

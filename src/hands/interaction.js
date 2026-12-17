@@ -25,7 +25,7 @@ const INSPECT_TILT = [0.2, 0.85];
 
 const OVERLAY_STATE = {
   idle: 'idle', press: 'ui', drag: 'ui', hold: 'grab', assistArm: 'two', focusing: 'grab', grab: 'grab', assist: 'two',
-  orbitArm: 'idle', orbit: 'orbit', sketch: 'sketch', blocked: 'idle', two: 'two',
+  orbitArm: 'idle', orbit: 'orbit', sketch: 'sketch', blocked: 'idle', two: 'two', sculpt: 'sculpt', brushSize: 'two',
 };
 
 /**
@@ -190,6 +190,18 @@ export class HandInteraction {
           return;
         }
         if (app.radial.open) { s.mode = 'blocked'; return; } // menu open: only its items respond
+        if (app.mode === 'sculpt') {
+          // other hand pinches while one sculpts: resize the brush
+          if (other.mode === 'sculpt') { s.mode = 'brushSize'; s.start = { ...c }; s.r0 = app.clay.settings.radius; return; }
+          // pinch on the clay: start a stroke (uses where the cursor was just before the fingers closed)
+          const at = tgt.x != null ? tgt : c;
+          const hit = app.clay.hitTest(at.x, at.y) ?? app.clay.hitTest(c.x, c.y);
+          if (hit) {
+            s.mode = 'sculpt'; // normal (non-sticky) pinch: letting go should end the stroke right away
+            app.clay.beginStroke(hit, { x: at.x, y: at.y, scale: h.scale });
+            return;
+          }
+        }
         // the held object slipped a moment ago: pinching again picks it straight back up
         const lg = s.lastGrab;
         if (lg && now - lg.t < REGRAB_MS && app.doc.objects.includes(lg.obj)
@@ -280,6 +292,19 @@ export class HandInteraction {
         if (s.pinchEnd || other.mode !== 'grab') { this.#endAssist(s, otherHand, other, now); return; }
         if (h.pinch.firm && !app.radial.open) this.#updateAssist(h, s, otherHand, other);
         return;
+
+      case 'sculpt':
+        if (s.pinchEnd || !app.clay.stroke) { if (app.clay.stroke) app.clay.endStroke(); h.pinch.sticky = false; s.mode = 'idle'; return; }
+        if (h.pinch.firm) app.clay.update(dt, { x: c.x, y: c.y, scale: h.scale });
+        return;
+
+      case 'brushSize': {
+        if (s.pinchEnd || other.mode !== 'sculpt') { this.overlay.twoHand = null; s.mode = s.pinchEnd ? 'idle' : 'blocked'; return; }
+        const r = THREE.MathUtils.clamp(s.r0 * Math.exp((c.x - s.start.x) / 260), 0.08, 0.9);
+        if (Math.abs(r - app.clay.settings.radius) > 0.002) app.setClaySetting('radius', r);
+        this.overlay.twoHand = { a: otherHand.cursor, b: c, label: `BRUSH ${Math.round(r * 100)} mm` };
+        return;
+      }
 
       case 'sketch': {
         const depth = THREE.MathUtils.clamp(Math.log(h.scale / s.scale0) * 4, -3, 3);
@@ -389,6 +414,8 @@ export class HandInteraction {
     else if (s.mode === 'press') s.el.classList.remove('hand-press');
     else if (s.mode === 'orbit') this.#endOrbit(s, now);
     else if (s.mode === 'assist') this.#endAssist(s, this.tracker.hands[1 - i], this.s[1 - i], now);
+    else if (s.mode === 'sculpt') this.app.clay.endStroke();
+    else if (s.mode === 'brushSize') this.overlay.twoHand = null;
     h.pinch.sticky = false;
     s.mode = h.present && h.pinch.down ? 'blocked' : 'idle';
   }
@@ -589,6 +616,8 @@ export class HandInteraction {
       }
     });
     if (hands.some((h) => h.present)) {
+      const free = hands.findIndex((h, i) => h.present && ['idle', 'blocked'].includes(this.s[i].mode) && !this.hoverEls[i]);
+      app.sculptHover = free >= 0 && !app.radial.open ? { ...hands[free].cursor } : null;
       if (app.pickMode) app.doc.setTarget(sceneHover !== app.doc.selected ? sceneHover : null);
       else app.doc.setHovered(sceneHover);
     }
@@ -599,6 +628,11 @@ export class HandInteraction {
     if (hands.some((h, i) => h.sideFist.down && this.s[i].fistSince)) return 'ZOOM IN · sideways fist';
     if (this.two) return 'TWO-HAND · stretch = zoom · move = pan · turn = orbit';
     if (app.radial.open) return 'MENU · point + pinch-hold to choose · high-five = back';
+    if (this.s.some((s) => s.mode === 'brushSize')) return 'BRUSH SIZE · move sideways';
+    if (this.s.some((s) => s.mode === 'sculpt') && app.clay.stroke) {
+      const f = app.clay.feedback;
+      return `SCULPTING · ${app.clay.stroke.brush.toUpperCase()} · pressure ${Math.round(f.pressure * 50)}%${f.strain > 0.5 ? ' · clay resisting' : ''}`;
+    }
     const g = this.s.find((s) => s.mode === 'grab');
     if (g) {
       if (this.s.some((s) => s.mode === 'assist')) return `${g.obj.userData.name} · SCALE / SPIN`;

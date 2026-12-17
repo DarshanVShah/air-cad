@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { icon } from './icons.js';
 import { PALETTE, FINISHES } from '../materials.js';
+import { BRUSHES } from '../clay/clay.js';
 
 const UNIT_MM = 100; // 1 scene unit = 100 mm
 
@@ -16,8 +17,10 @@ export class HUD {
     // inject icons into any element that asks for one
     document.querySelectorAll('[data-icon]').forEach((el) => el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon, el.classList.contains('tl-btn') ? 22 : 20)));
 
+    this.hint = this.$('#hint');
     this.#buildMaterialControls();
     this.#bindInspectorInputs();
+    this.#buildSculptControls();
 
     const { doc } = app;
     doc.addEventListener('select', () => this.refreshInspector());
@@ -34,15 +37,27 @@ export class HUD {
   setGesture(text) {
     if (text === this._gesture) return;
     this._gesture = text;
-    this.gesture.querySelector('[data-text]').textContent = text ?? (this.app.tracker?.ready ? 'TRACKING · READY' : 'STANDBY');
+    if (text) this.gesture.querySelector('[data-text]').textContent = text;
     this.gesture.classList.toggle('on', !!text);
   }
 
-  telemetry({ fps, track, hands, count }) {
+  telemetry({ fps, hands }) {
     this.$('[data-fps]').textContent = fps;
-    this.$('[data-track]').textContent = track;
-    this.$('[data-hands]').textContent = hands;
-    this.$('[data-count]').textContent = count;
+    this.$('[data-hands-dot]').classList.toggle('on', hands > 0);
+    this.$('[data-hands-dot]').title = `${hands} hand${hands === 1 ? '' : 's'} in view`;
+  }
+
+  /** One calm line at the bottom telling you what you can do right now. */
+  setHint(html) {
+    if (html === this._hint) return;
+    this._hint = html;
+    this.hint.innerHTML = html ?? '';
+  }
+
+  setMode(mode) {
+    document.querySelectorAll('[data-mode-btn]').forEach((el) => el.classList.toggle('on', el.dataset.modeBtn === mode));
+    document.body.classList.remove('mode-sculpt', 'mode-build', 'mode-animate');
+    document.body.classList.add(`mode-${mode}`);
   }
 
   toast(msg, kind = '') {
@@ -64,12 +79,48 @@ export class HUD {
   }
 
   setActiveTool(action) {
-    document.querySelectorAll('.dock .tool').forEach((el) => el.classList.toggle('active', el.dataset.action === action));
+    document.querySelectorAll('.side .tool').forEach((el) => el.classList.toggle('active', el.dataset.action === action));
   }
 
   setViewLabel(mode) {
-    const el = this.$('[data-view]');
-    el.innerHTML = icon(mode === 'holo' ? 'holo' : mode === 'wire' ? 'wire' : 'solid', 20) + mode[0].toUpperCase() + mode.slice(1);
+    document.querySelectorAll('[data-view-mode]').forEach((el) => el.classList.toggle('on', el.dataset.viewMode === mode));
+  }
+
+  // ---------- sculpt controls ----------
+
+  #buildSculptControls() {
+    const grid = this.$('[data-brushes]');
+    grid.innerHTML = Object.entries(BRUSHES).map(([k, b], i) =>
+      `<button class="brush ht" data-action="setBrush" data-arg="${k}" title="${b.label}: ${b.hint} (${i + 1})">${icon(b.icon, 22)}<span>${b.label}</span></button>`).join('');
+    document.querySelectorAll('[data-slider]').forEach((el) => {
+      const set = (clientX) => {
+        const r = el.getBoundingClientRect();
+        const u = THREE.MathUtils.clamp((clientX - r.left) / r.width, 0, 1);
+        const min = +el.dataset.min, max = +el.dataset.max;
+        this.app.setClaySetting(el.dataset.slider, min + (max - min) * u);
+      };
+      let drag = false;
+      el.addEventListener('pointerdown', (e) => { drag = true; el.setPointerCapture(e.pointerId); set(e.clientX); });
+      el.addEventListener('pointermove', (e) => drag && set(e.clientX));
+      el.addEventListener('pointerup', () => { drag = false; });
+      el.addEventListener('handdrag', (e) => set(e.detail.x));
+    });
+    this.refreshSculpt();
+  }
+
+  refreshSculpt() {
+    const st = this.app.clay?.settings;
+    if (!st) return;
+    document.querySelectorAll('[data-brushes] [data-arg]').forEach((el) => el.classList.toggle('on', el.dataset.arg === st.brush));
+    document.querySelectorAll('[data-slider]').forEach((el) => {
+      const v = st[el.dataset.slider];
+      const min = +el.dataset.min, max = +el.dataset.max;
+      el.style.setProperty('--v', ((v - min) / (max - min)).toFixed(3));
+      const k = el.dataset.slider;
+      el.querySelector('.slider-val').textContent = k === 'radius' ? `${Math.round(v * UNIT_MM)} mm` : `${Math.round(((v - min) / (max - min)) * 100)}%`;
+    });
+    this.setToggle('symmetry', st.symmetry);
+    this.setToggle('settle', st.settle);
   }
 
   toggleHelp(force) {

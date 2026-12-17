@@ -15,6 +15,7 @@ const COLORS = {
   sketch: [255, 166, 61],
   ui: [120, 255, 200],
   two: [255, 166, 61],
+  sculpt: [255, 196, 140],
 };
 
 /**
@@ -141,6 +142,30 @@ export class HandOverlay {
       ctx.beginPath(); ctx.arc(p.x, p.y, 34 + u * 40, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = `rgba(255,220,170,${0.35 * (1 - u)})`;
       ctx.beginPath(); ctx.arc(p.x, p.y, 34 * (1 - u * 0.5), 0, Math.PI * 2); ctx.fill();
+    }
+
+    // sculpt pressure gauge: an arc around the cursor that fills with pressure and reddens with strain
+    if (this.gauge) {
+      const { x, y, pressure, strain, label } = this.gauge;
+      const R = 34, a0 = Math.PI * 0.75, span = Math.PI * 1.5;
+      const u = Math.min(1, pressure / 2);
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(255,196,140,0.18)';
+      ctx.beginPath(); ctx.arc(x, y, R, a0, a0 + span); ctx.stroke();
+      const g = Math.round(196 - strain * 140), b = Math.round(140 - strain * 30);
+      ctx.strokeStyle = `rgb(255,${g},${b})`;
+      ctx.beginPath(); ctx.arc(x, y, R, a0, a0 + span * u); ctx.stroke();
+      if (strain > 0.3) { // resisting: a pulsing outer ring
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = `rgba(255,61,110,${(strain - 0.3) * (0.6 + 0.4 * Math.sin(time * 18))})`;
+        ctx.beginPath(); ctx.arc(x, y, R + 9, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.font = '700 10px "JetBrains Mono", monospace';
+      ctx.fillStyle = 'rgba(255,220,180,0.95)';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, x, y + R + 18);
+      ctx.textAlign = 'left';
     }
 
     // radial-menu steering ray: centre → where your palm is pointing the selection
