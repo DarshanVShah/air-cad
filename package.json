@@ -1,0 +1,23 @@
+{
+  "name": "air-cad",
+  "version": "2.0.0",
+  "description": "Holographic hand-tracked CAD + animation studio in the browser",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^1.4.0",
+    "mp4-muxer": "^5.2.2",
+    "three": "^0.187.0",
+    "three-bvh-csg": "^0.0.19",
+    "three-mesh-bvh": "^0.10.1"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
+    "vite": "^8.4.3"
+  }
+}
