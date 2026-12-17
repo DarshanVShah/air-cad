@@ -1,87 +1,138 @@
-# AIR·CAD — Mk II
+# AIR·CAD
 
-Holographic CAD + animation studio you drive with your **bare hands**. Webcam hand tracking runs
-entirely in the browser (MediaPipe on the GPU), feeding a Three.js holotable with bloom, PBR materials,
-real boolean modelling, air-sketching and a keyframe/motion-capture timeline.
+**Build and animate 3D models with your bare hands, like a holographic workbench.**
+
+AIR·CAD watches your hands through an ordinary webcam and turns pinches, grabs and swipes into 3D modelling.
+You can also talk to it while pointing: say *"build a bridge over there"* and it builds one where your hand is pointing.
+Everything runs in your browser; camera frames never leave your computer.
+
+![Saying "build a bridge over there" builds a 42-part suspension bridge where the user is pointing](docs/images/voice-bridge.jpg)
+
+---
+
+## Quick start
+
+You need **Node.js 20.19+ or 22.12+**, **Chrome or Edge**, and a **webcam** (optional: there's a mouse mode too).
 
 ```powershell
 npm install
-npm run dev        # → http://localhost:5173
+npm run dev
 ```
 
-Click **ENGAGE HAND TRACKING** (allow the camera) or **MOUSE MODE**. Frames never leave your machine.
+Open http://localhost:5173 and click **ENGAGE HAND TRACKING** (allow the camera), or **MOUSE MODE** to use a mouse.
+
+## Your first five minutes
+
+1. **Point** at the screen. A glowing cursor follows your index finger.
+2. **Pinch and drag** on empty space to spin the view around.
+3. **Pinch and hold** the cube until the ring fills: you're now holding it. Move your hand to move it, twist to rotate it,
+   tilt your fingers toward you to inspect it. Open your hand to let go.
+4. **Middle-finger pinch** (thumb + middle finger) to open the menu, then pinch and hold an item to choose it.
+   Add shapes, change materials, cut one shape out of another.
+5. **High-five the camera** (flat open palm) to cancel or go back one step.
+
+Press `?` in the app at any time for the full guide.
 
 ## Gestures
 
-The hand cursor is the pointer: a pinch acts on whatever it's on.
+The cursor is always the pointer: a pinch acts on whatever it's on.
 
 | Gesture | What it does |
 |---|---|
-| **Pinch & hold** a button / swatch / menu item | A ring fills, then it's pressed |
-| **Middle pinch** (or pinch & hold empty space) | Menu; pick items the same way (each item owns its whole pie slice) |
-| **Pinch & drag** | Orbit — from empty space, or off an object before its ring fills |
-| **Quick pinch an object** | Select it and focus the camera on it |
-| **Pinch & hold an object** | Grab: move, push/pull for depth, twist to rotate, **tilt fingers toward you to inspect**. Open your fingers to let go; re-pinch within ~1 s to pick it straight back up |
-| **While holding: other hand pinch & move** | Scale / spin the held object |
-| **While holding: other hand middle-pinch** | Object menu (material, clone, mirror, boolean, reset, key, turntable, shatter, delete) |
-| **High-five (open palm to the camera)** | Cancel / back once + a small step out (deselecting flies back to the overview) |
+| **Pinch and hold** a button, swatch or menu item | A ring fills, then it's pressed |
+| **Middle pinch** | Opens the menu |
+| **Pinch and drag** empty space | Orbit the camera |
+| **Quick pinch** an object | Select it and focus the camera on it |
+| **Pinch and hold** an object | Grab it: move, push/pull for depth, twist to rotate, tilt toward you to inspect |
+| **While holding: other hand pinches and moves** | Scale or spin the held object |
+| **While holding: other hand middle-pinches** | Object menu (material, clone, mirror, boolean, keyframe, shatter, delete…) |
+| **Both hands pinch** empty space | Zoom like a phone: stretch apart = in, together = out |
 | **Sideways fist** | Zoom in |
-| **Both hands pinch empty space** | Pinch-zoom the view: stretch = zoom in, together = zoom out, move = pan, turn = orbit |
+| **High-five** (open palm facing the camera) | Cancel / back one step |
 
-## Effects & rendering
+## Talk to it: voice + pointing
 
-- **Shatter** (object menu or Animate menu): at the current timeline time the object bursts into small cubes with baked physics (gravity, bounces, settling). It's part of the timeline, so it scrubs, loops and renders exactly.
-- **Render** (dock button or root menu): Image HD / 4K (PNG) or Video 720p / 1080p60 (MP4, H.264, frame-exact over the whole timeline). With `npm run dev`, renders are written to `renders/`; in a built app they download.
-- Dev only: `await aircad.handsim()` in the console drives the app with synthetic hands (no webcam) — see `src/dev/handsim.js`.
+Click **Voice** in the dock (or press `L`) and speak while you point. To type instead, press `/` or `Enter`.
+
+- **"this"** or **"it"** = the object under your cursor. **"here"** or **"there"** = the spot on the floor under your cursor.
+- Try: *"build a house here"*, *"make this red"*, *"make it bigger"*, *"drive a car across it and crash it into a wall"*.
+
+![A voice-built car drives over the bridge, hits a wall and explodes into debris](docs/images/car-crash.jpg)
+
+How commands are understood:
+
+- **With Claude (any wording):** the dev server sends your command and a description of the scene to Claude, which replies
+  with build/modify/animate steps that run in the page. Your API key stays on the server and is never sent to the browser.
+  To set it up, run `ant auth login` or put `ANTHROPIC_API_KEY=...` in a `.env.local` file (it's git-ignored), then restart `npm run dev`.
+- **Without Claude (offline):** a built-in planner understands common phrases: bridges, houses, towers, cars, walls,
+  crashes, explosions, colours, sizes and deletes.
+- Speech recognition uses the browser's Web Speech API, which sends audio to the browser vendor's speech service.
 
 ## Modelling
 
-- **Primitives**: block, sphere, cylinder, cone, torus, knot, capsule, gem, pyramid, gear, spring, pipe
-- **Air-sketch**: extrude a drawn outline, revolve a drawn silhouette (vases, bottles, nozzles), sweep a 3D tube
-- **Booleans** (union / subtract / intersect) via `three-bvh-csg`
-- Clone, mirror, linear array, polar array, drop-to-floor, snap (25 mm / 15°)
-- Materials: 9 colours × Matte / Metal / Glass / Neon; views: Solid / Holo / Wire; **AR passthrough** puts the hologram over your camera feed
-- Inspector with exact transforms and dimensions in mm; unlimited undo/redo
+- **12 shapes:** block, sphere, cylinder, cone, torus, knot, capsule, gem, pyramid, gear, spring, pipe
+- **Air-sketch:** draw an outline in the air, then extrude it, spin it into a vase or bottle, or sweep it into a tube
+- **Booleans:** join, subtract or intersect shapes
+- **Tools:** clone, mirror, linear and circular arrays, drop to floor, snapping (25 mm / 15°)
+- **Materials:** 9 colours in Matte, Metal, Glass or Neon. Views: Solid, Holo, Wire, and AR (model over your camera feed)
+- **Exact numbers:** the inspector shows positions and sizes in millimetres. Unlimited undo/redo.
 
-## Animation
+## Animation and effects
 
-Keyframes with eased Catmull-Rom interpolation, auto-key, live motion capture, turntable and hover presets.
-Export **GLB with the animation baked in**, **STL in millimetres** for 3D printing, or save/open `.aircad.json`
-scenes. The current scene autosaves to the browser.
+- **Keyframes** with smooth easing, auto-key, turntable and hover presets, and **motion capture** (record your hand moving an object).
+- **Shatter:** an object bursts into small cubes that fall, bounce and settle. It sits on the timeline, so you can scrub and replay it.
 
-## Mouse & keyboard
+![A cube shattered into dozens of small glowing cubes scattered across the grid](docs/images/shatter.jpg)
 
-Drag orbit · wheel zoom · click select · right-click menu · `G`/`R`/`S` gizmo · `Shift+A` add · `E`/`V`/`T` sketch ·
-`B` boolean · `X` delete · `Shift+D` clone · `Ctrl+Z`/`Ctrl+Shift+Z` · `Tab` view mode · `N` snap · `P` AR ·
-`Space` play · `K` key · `C` capture · `F` focus · `?` guide
+## Rendering and export
 
-## Layout
+- **Render** (dock button or menu): HD/4K images (PNG), or 720p/1080p60 video (MP4) of the whole timeline.
+  In dev mode, files are saved to `renders/`.
+- **Export:** GLB (with animation) for Blender or game engines, STL in millimetres for 3D printing,
+  or save/open `.aircad.json` scenes. The current scene autosaves in the browser.
+
+## Mouse and keyboard
+
+| Action | Control |
+|---|---|
+| Orbit / zoom / select | Drag / scroll wheel / click |
+| Menu | Right-click |
+| Move / rotate / scale | `G` / `R` / `S` |
+| Add shape | `Shift+A` |
+| Sketch: extrude / revolve / tube | `E` / `V` / `T` |
+| Boolean / delete / clone | `B` / `X` / `Shift+D` |
+| Undo / redo | `Ctrl+Z` / `Ctrl+Shift+Z` |
+| View mode / snap / AR | `Tab` / `N` / `P` |
+| Play / keyframe / capture / focus | `Space` / `K` / `C` / `F` |
+| Voice / type a command | `L` / `/` or `Enter` |
+| Help | `?` |
+
+## How it's built
+
+Vite + [Three.js](https://threejs.org) for 3D, [MediaPipe](https://ai.google.dev/edge/mediapipe) for hand tracking (runs on your GPU in the browser),
+[three-bvh-csg](https://github.com/gkjohnson/three-bvh-csg) for booleans, and WebCodecs for video rendering.
 
 ```
 src/
-  engine.js          renderer, holotable stage, bloom/lens post FX, camera helpers
-  document.js        objects, selection, snapshot undo/redo, compact scene format
-  materials.js       PBR + fresnel rim + scan-reveal shader, holo shader, edges
-  primitives.js      parametric shape library (gear, spring, pipe…)
-  ops.js             booleans, mirror, arrays
-  sketch.js          air-sketch → extrude / revolve / tube
-  anim.js            keyframes, interpolation, motion capture, glTF clip baking
-  io.js              GLB / STL export, save / open, autosave
-  hands/tracker.js   MediaPipe HandLandmarker, One-Euro smoothing, pinch hysteresis, palm orientation
-  hands/interaction.js  gesture state machine (grab, orbit, two-hand, menu, sketch, HUD presses)
-  hands/overlay.js   holographic hand skeleton + cursors
-  ui/                HUD, radial menu, timeline, icons
+  main.js              app wiring, actions, keyboard shortcuts
+  engine.js            renderer, stage, glow/post effects, camera moves
+  document.js          scene objects, selection, undo/redo, save format
+  primitives.js        shape library (gear, spring, pipe…)
+  materials.js         materials and holographic shaders
+  ops.js               booleans, mirror, arrays
+  sketch.js            air-sketch → extrude / revolve / tube
+  anim.js              keyframes, motion capture, animation export
+  fx.js                shatter effect with simple physics
+  render.js            image and video rendering
+  io.js                GLB / STL export, save / open, autosave
+  voice.js             voice + typed command panel
+  agent/               Claude tools, scene executor, offline planner
+  hands/               hand tracking, gesture recognition, hand overlay
+  ui/                  HUD, radial menu, timeline, icons
+  dev/                 simulated hands and scripted demo renders
 ```
 
-The original Flask/MediaPipe prototype still lives in `backend/` and `frontend/`; the new app doesn't use them.
+**For developers:** in the browser console, `await aircad.handsim()` drives the app with simulated hands (no webcam needed),
+and `aircad.bridgeDemo()` renders the bridge-and-crash demo video to `renders/`.
 
-## Voice + pointing co-pilot
-
-Click **Voice** in the dock (or press `L`) and talk while you point. To type a command instead, press `/` or `Enter`.
-"This" and "it" mean the object under your hand cursor; "here" and "there" mean the floor point under it.
-
-- **Claude (free-form):** the dev server proxies `/__agent` to `claude-opus-5-5` using tool use. Each command is a `build`, `modify`, `remove`, `animate`, `explode`, `timeline` or `look_at` call, run in the page.
-  The key stays on the server. To set it up, run `ant auth login`, or put `ANTHROPIC_API_KEY=...` in `.env.local` (git-ignored), then restart `npm run dev`.
-- **Offline planner:** with no credentials, a rule-based planner handles common phrases, including bridges, houses, towers, cars, walls, crashes and explosions, colours, size changes and deletes. It goes through the same executor.
-- **Speech** uses the browser's Web Speech API (Chrome/Edge), which sends audio to the browser vendor's speech service.
-- **Dev demo:** run `aircad.bridgeDemo()` in the console. It renders `renders/aircad-voice-bridge-*.mp4`: a cube, then "build a bridge over there", then the car crash.
+The original Flask + MediaPipe prototype is still in `backend/` and `frontend/`; the new app doesn't use it.
